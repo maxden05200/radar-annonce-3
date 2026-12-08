@@ -165,6 +165,11 @@ def from_json_ld(html):
 
 
 def extract(html, base_url, src):
+    if 'class="blocAnnonce' in html:  # ParuVendu
+        from . import paruvendu
+        ads = paruvendu.parse(html, src)
+        if ads:
+            return "ParuVendu HTML", ads
     for name, fn in (("__NEXT_DATA__", from_next_data), ("JSON-LD", from_json_ld)):
         raw = fn(html)
         ads = [normalize(i, base_url, src) for i in raw]
