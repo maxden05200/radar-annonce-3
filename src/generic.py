@@ -79,6 +79,13 @@ def first_text(v):
 
 # ---------- normalisation d'une annonce ----------
 def normalize(item, base_url, src):
+    if "list_id" in item and "subject" in item:  # annonce Leboncoin
+        from .leboncoin import _parse
+        a = _parse(item, {"name": src.get("type", "Voiture"),
+                          "lifespan_km": src.get("lifespan_km", 300000)})
+        a["id"] = f"{src['name']}-{item['list_id']}"
+        a["source"] = src["name"]
+        return a if a["url"] else None
     price = None
     p = item.get("price") if isinstance(item.get("price"), (dict, int, float, str, list)) else None
     if isinstance(p, list) and p:
