@@ -1,25 +1,7 @@
 # === Configuration du radar d'annonces ===
 
-# Methode : "sources" (autres sites, recommande), "browser" ou "api" (Leboncoin, bloque)
 method: sources
 
-# Sites a lire. Pour en ajouter : regle tes filtres sur le site (prix, rayon, ...),
-# trie par "plus recentes", copie l'adresse de la page et colle-la dans "url".
-# page_param = nom du parametre de page dans l'adresse (souvent page, parfois p).
-sources:
-  - name: AutoScout24
-    type: Voiture
-    lifespan_km: 300000
-    page_param: page
-    url: "https://www.autoscout24.fr/lst?atype=C&cy=F&pricefrom=100&priceto=1500&sort=age&desc=1&zip=05200&zipr=300"
-  # Exemple pour les motos / un autre site (decommente et remplace l'adresse) :
-  # - name: ParuVendu-motos
-  #   type: Moto
-  #   lifespan_km: 100000
-  #   page_param: p
-  #   url: "COLLE_ICI_L_ADRESSE"
-
-# Ton domicile (a remplir !). Trouve lat/lng sur https://www.latlong.net
 home:
   city: "Embrun"
   zipcode: "05200"
@@ -31,19 +13,42 @@ price:
   min: 100
   max: 1500
 
-# Categories Leboncoin : 2 = Voitures, 3 = Motos
 categories:
   - { id: "2", name: "Voiture", lifespan_km: 300000 }
   - { id: "3", name: "Moto", lifespan_km: 100000 }
 
-# Nombre de pages (35 annonces/page) a lire par categorie
 max_pages: 6
-
-# Nombre d'annonces affichees dans le tableau de bord
-top_n: 100
-
-# Annonces sans kilometrage : gardees en fin de liste ?
+top_n: 150
 keep_without_km: false
-
-# Sous ce kilometrage, l'annonce est suspecte (compteur trafique, erreur...)
 suspicious_km_below: 3000
+
+sources:
+  - name: AutoScout24
+    type: Voiture
+    lifespan_km: 300000
+    page_param: page
+    url: "https://www.autoscout24.fr/lst?atype=C&cy=F&pricefrom=100&priceto=1500&sort=age&desc=1&zip=05200&zipr=300"
+
+  - name: ParuVendu-auto
+    type: Voiture
+    lifespan_km: 300000
+    page_param: p
+    url: "https://www.paruvendu.fr/auto-moto/listefo/default/default?origine=affinage&tri=indiceQualite&ord=desc&codeINSEE=05046%2C%2C&ray=300&r=VO&px0=100&px1=1500"
+
+  - name: ParuVendu-moto
+    type: Moto
+    lifespan_km: 100000
+    page_param: p
+    url: "https://www.paruvendu.fr/auto-moto/listefo/default/default?origine=affinage&tri=flagTeteListe&ord=desc&codeINSEE=05046%2C%2C&ray=300&r=VMOMO000&trub=MO&px0=100&px1=1500"
+
+  - name: Leboncoin-auto
+    type: Voiture
+    lifespan_km: 300000
+    page_param: page
+    url: "https://www.leboncoin.fr/recherche?category=2&price=100-1500&locations=Embrun_05200__44.5667_6.4958_5000_300000&sort=time&order=desc"
+
+  - name: Leboncoin-moto
+    type: Moto
+    lifespan_km: 100000
+    page_param: page
+    url: "https://www.leboncoin.fr/recherche?category=3&price=100-1500&locations=Embrun_05200__44.5667_6.4958_5000_300000&sort=time&order=desc"
