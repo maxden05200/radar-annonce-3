@@ -16,6 +16,9 @@ jobs:
     timeout-minutes: 14
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -30,8 +33,11 @@ jobs:
           git config user.name radar-bot
           git config user.email radar-bot@users.noreply.github.com
           git add docs/index.html docs/seen.json
-          git diff --cached --quiet || git commit -m "Mise a jour des annonces"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Mise a jour des annonces"
+            git pull --rebase origin main
+            git push origin main
+          fi
       - uses: actions/configure-pages@v5
       - name: Preparer la publication
         run: |
