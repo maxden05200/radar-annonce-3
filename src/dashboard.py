@@ -6,14 +6,14 @@ from zoneinfo import ZoneInfo
 
 PAGE = """<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Radar annonces</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radar Auto Moto</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#16352a">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Radar">
+<meta name="apple-mobile-web-app-title" content="Radar Auto Moto">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#6b6a65;--acc:#1f6f4a;--bad:#b3382c}
@@ -35,7 +35,7 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 .filters{margin-top:8px}.filters summary{cursor:pointer;color:var(--acc);font-weight:600}.filters .bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.filters input,.filters select{width:100%;min-width:0;padding:8px;border:1px solid #8886;border-radius:8px;background:var(--card);color:var(--ink);font:inherit}.filters label{font-size:12px;color:var(--mute)}.unknown{background:#777}.count{margin-top:8px;color:var(--mute);font-size:13px}
 </style></head><body>
 <header><h1>Radar annonces</h1>
-<div class="sub">Mis a jour : __UPDATED__ &middot; __COUNT__ annonces</div>
+<div id="offline" class="sub" hidden>Hors connexion — dernières annonces enregistrées</div><div class="sub">Mis a jour : __UPDATED__ &middot; __COUNT__ annonces</div>
 <div class="bar"><button data-f="all" class="on">Tout</button><button data-f="Voiture">Voitures</button>
 <button data-f="Moto">Motos</button><button data-f="new">Nouvelles</button><button data-f="fav">&#9733; Favoris</button>
 <select id="s"><option value="deal">Meilleures affaires</option><option value="score">Meilleur rapport</option><option value="price">Prix croissant</option>
@@ -56,6 +56,8 @@ let FAV=new Set();try{FAV=new Set(JSON.parse(localStorage.getItem("fav")||"[]"))
 function saveFav(){try{localStorage.setItem("fav",JSON.stringify([...FAV]))}catch(e){}}
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 const el=id=>document.getElementById(id);
+function connection(){el("offline").hidden=navigator.onLine;}
+window.addEventListener("online",connection);window.addEventListener("offline",connection);connection();
 const fields=["q","source","budget","maxkm","year","kmstate","flag"];
 const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
