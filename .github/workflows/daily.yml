@@ -32,6 +32,11 @@ jobs:
         env:
           ICLOUD_EMAIL: ${{ secrets.ICLOUD_EMAIL }}
           ICLOUD_PASSWORD: ${{ secrets.ICLOUD_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_USER_ID: ${{ secrets.SUPABASE_USER_ID }}
+          SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
+          SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
         run: python run.py
       - name: Notifications
         env:
@@ -55,6 +60,7 @@ jobs:
         run: |
           mkdir -p publication
           cp docs/index.html publication/
+          cp pwa/preferences.html publication/
           cp pwa/manifest.json pwa/sw.js pwa/icon-192.png pwa/icon-512.png pwa/apple-touch-icon.png publication/
       - uses: actions/upload-pages-artifact@v3
         with:

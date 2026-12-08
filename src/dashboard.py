@@ -34,7 +34,7 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 .new{background:#d98a00}.fav{border:0;background:none;font-size:24px;line-height:1;padding:8px 10px;color:var(--mute);cursor:pointer;align-self:flex-start}.fav.on{color:#e0a100}.warn{color:var(--bad);font-size:12px}
 .filters{margin-top:8px}.filters summary{cursor:pointer;color:var(--acc);font-weight:600}.filters .bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.filters input,.filters select{width:100%;min-width:0;padding:8px;border:1px solid #8886;border-radius:8px;background:var(--card);color:var(--ink);font:inherit}.filters label{font-size:12px;color:var(--mute)}.unknown{background:#777}.count{margin-top:8px;color:var(--mute);font-size:13px}
 </style></head><body>
-<header><h1>Radar annonces</h1>
+<header><h1>Radar annonces</h1><a href="preferences.html" style="color:var(--acc)">Paramètres V7</a>
 <div id="offline" class="sub" hidden>Hors connexion — dernières annonces enregistrées</div><div class="sub">Mis a jour : __UPDATED__ &middot; __COUNT__ annonces</div>
 <div class="bar"><button data-f="all" class="on">Tout</button><button data-f="Voiture">Voitures</button>
 <button data-f="Moto">Motos</button><button data-f="new">Nouvelles</button><button data-f="fav">&#9733; Favoris</button>

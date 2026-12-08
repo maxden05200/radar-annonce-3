@@ -6,7 +6,7 @@ import sys
 
 import yaml
 
-from src import dashboard, leboncoin, score
+from src import dashboard, leboncoin, score, preferences
 
 SEEN = "docs/seen.json"
 
@@ -31,6 +31,8 @@ def demo_ads():
 
 def main():
     cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
+    pref = None if "--demo" in sys.argv else preferences.load()
+    cfg = preferences.apply(cfg, pref)
     if "--demo" in sys.argv:
         ads = demo_ads()
     elif cfg.get("method") == "sources":
@@ -42,7 +44,7 @@ def main():
     else:
         ads = leboncoin.fetch(cfg)
     ads = {a["id"]: a for a in ads}.values()  # dedoublonnage
-    ads = score.enrich(list(ads), cfg)[: cfg["top_n"]]
+    ads = [a for a in score.enrich(list(ads), cfg) if preferences.matches(a, pref)][: cfg["top_n"]]
 
     seen = set(json.load(open(SEEN))) if os.path.exists(SEEN) else set()
     for a in ads:
