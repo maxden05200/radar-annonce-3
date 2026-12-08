@@ -1,0 +1,49 @@
+# === Configuration du radar d'annonces ===
+
+# Methode : "sources" (autres sites, recommande), "browser" ou "api" (Leboncoin, bloque)
+method: sources
+
+# Sites a lire. Pour en ajouter : regle tes filtres sur le site (prix, rayon, ...),
+# trie par "plus recentes", copie l'adresse de la page et colle-la dans "url".
+# page_param = nom du parametre de page dans l'adresse (souvent page, parfois p).
+sources:
+  - name: AutoScout24
+    type: Voiture
+    lifespan_km: 300000
+    page_param: page
+    url: "https://www.autoscout24.fr/lst?atype=C&cy=F&pricefrom=100&priceto=1500&sort=age&desc=1&zip=05200&zipr=300"
+  # Exemple pour les motos / un autre site (decommente et remplace l'adresse) :
+  # - name: ParuVendu-motos
+  #   type: Moto
+  #   lifespan_km: 100000
+  #   page_param: p
+  #   url: "COLLE_ICI_L_ADRESSE"
+
+# Ton domicile (a remplir !). Trouve lat/lng sur https://www.latlong.net
+home:
+  city: "Embrun"
+  zipcode: "05200"
+  lat: 44.5667
+  lng: 6.4958
+  radius_km: 300
+
+price:
+  min: 100
+  max: 1500
+
+# Categories Leboncoin : 2 = Voitures, 3 = Motos
+categories:
+  - { id: "2", name: "Voiture", lifespan_km: 300000 }
+  - { id: "3", name: "Moto", lifespan_km: 100000 }
+
+# Nombre de pages (35 annonces/page) a lire par categorie
+max_pages: 6
+
+# Nombre d'annonces affichees dans le tableau de bord
+top_n: 100
+
+# Annonces sans kilometrage : gardees en fin de liste ?
+keep_without_km: false
+
+# Sous ce kilometrage, l'annonce est suspecte (compteur trafique, erreur...)
+suspicious_km_below: 3000

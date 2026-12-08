@@ -1,0 +1,4 @@
+pyyaml
+requests
+curl_cffi
+playwright
