@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      push_test:
+        description: Notification de test
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -22,17 +27,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt pywebpush
       - name: Collecter les annonces
         env:
           ICLOUD_EMAIL: ${{ secrets.ICLOUD_EMAIL }}
           ICLOUD_PASSWORD: ${{ secrets.ICLOUD_PASSWORD }}
         run: python run.py
+      - name: Notifications
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          ICLOUD_EMAIL: ${{ secrets.ICLOUD_EMAIL }}
+          PUSH_TEST: ${{ inputs.push_test }}
+        run: python notify.py
       - name: Enregistrer les resultats
         run: |
           git config user.name radar-bot
           git config user.email radar-bot@users.noreply.github.com
-          git add docs/index.html docs/seen.json
+          git add docs/index.html docs/seen.json docs/push_state.json
           if ! git diff --cached --quiet; then
             git commit -m "Mise a jour des annonces"
             git pull --rebase origin main

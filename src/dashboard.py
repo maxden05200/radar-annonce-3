@@ -48,7 +48,7 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 <label>Année minimum<input id="year" type="number" min="1900" placeholder="Sans limite"></label>
 <label>Kilométrage<select id="kmstate"><option value="">Tous</option><option value="known">Connu</option><option value="unknown">Inconnu</option></select></label>
 <label>Type d’annonce<select id="flag"><option value="">Toutes</option><option value="pieces">Pour pièces</option><option value="lot">Ventes en lot</option><option value="special">Pièces ou lots</option><option value="clean">Sans avertissement détecté</option><option value="warning">Avec avertissement</option></select></label><button id="reset" type="button">Réinitialiser les filtres</button></div></details><div id="count" class="count" aria-live="polite"></div></header>
-<main id="list"></main>
+<div style="padding:12px"><button id="push-enable">Activer les notifications</button><button id="push-copy" hidden>Copier mon abonnement</button><p id="push-status" role="status"></p><textarea id="push-data" readonly hidden></textarea></div><main id="list"></main>
 <script>
 const ADS=__DATA__;let f="all",s="deal";
 const L=document.getElementById("list");
@@ -83,6 +83,18 @@ L.querySelectorAll(".fav").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPro
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{f=b.dataset.f;document.querySelectorAll("[data-f]").forEach(c=>c.classList.toggle("on",c==b));draw()});
 fields.forEach(id=>el(id).addEventListener("input",draw));el("reset").onclick=()=>{fields.forEach(id=>el(id).value="");draw()};
 document.getElementById("s").onchange=e=>{s=e.target.value;draw()};draw();
+
+const pushKey="BFkfhmCtqIxOKFjkHAYDEmBPaTPwhuIL9RR7KhbzcrC499PHN6cvHmiIewGstfeSERG72c2RytZ9bcPXW7WjuU8";
+const pushStatus=document.getElementById("push-status"), pushData=document.getElementById("push-data"), pushCopy=document.getElementById("push-copy");
+document.getElementById("push-enable").onclick=async()=>{try{
+ if(!("PushManager" in window)||!("serviceWorker" in navigator)) throw Error("Ouvre le radar depuis son icône sur iPhone (iOS 16.4 ou supérieur).");
+ const permission=await Notification.requestPermission(); if(permission!=="granted") throw Error("Autorisation non accordée.");
+ const reg=await navigator.serviceWorker.ready;
+ const key=Uint8Array.from(atob(pushKey.replace(/-/g,"+").replace(/_/g,"/")+"="),c=>c.charCodeAt(0));
+ const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+ pushData.value=JSON.stringify(sub.toJSON());pushData.hidden=false;pushCopy.hidden=false;pushStatus.textContent="Abonnement créé. Copie-le dans GitHub Secrets, pas dans le chat.";
+ }catch(e){pushStatus.textContent=e.message;}};
+pushCopy.onclick=async()=>{try{await navigator.clipboard.writeText(pushData.value);pushStatus.textContent="Abonnement copié.";}catch(e){pushData.select();pushStatus.textContent="Copie manuellement le texte sélectionné.";}};
 </script></body></html>"""
 
 

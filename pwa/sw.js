@@ -1,4 +1,4 @@
-const CACHE = 'radar-auto-moto-v1';
+const CACHE = 'radar-auto-moto-v2';
 const HOME = new URL('./index.html', self.registration.scope).href;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(['./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png'])).then(() => self.skipWaiting()));
@@ -23,3 +23,6 @@ self.addEventListener('fetch', event => {
     })());
   }
 });
+
+self.addEventListener('push',event=>{let data={};try{data=event.data.json()}catch(e){}event.waitUntil(self.registration.showNotification(data.title||'Radar Auto Moto',{body:data.body||'Consulte ton radar.',icon:'./icon-192.png',tag:data.tag||'radar-daily',data:{url:self.registration.scope}}));});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil(self.clients.openWindow(self.registration.scope));});
