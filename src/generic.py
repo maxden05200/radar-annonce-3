@@ -1,12 +1,5 @@
-"""Lecteur generique d'annonces : marche avec une adresse de recherche copiee
-depuis n'importe quel site (AutoScout24, ParuVendu, La Centrale...).
+"""Lecteur generique d'annonces avec prise en charge HTML Moto Station."""
 
-Il cherche les annonces dans les donnees cachees de la page :
-  1. le JSON __NEXT_DATA__ (sites Next.js, ex. AutoScout24),
-  2. le JSON-LD (donnees structurees schema.org).
-Avec --debug, le HTML de chaque page est sauvegarde dans le dossier debug/
-pour qu'on puisse comprendre pourquoi un site ne donne rien.
-"""
 import json
 import os
 import re
@@ -25,7 +18,6 @@ NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 JSON_LD = re.compile(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', re.S)
 
 
-# ---------- petits utilitaires ----------
 def to_int(v):
     if isinstance(v, (int, float)):
         return int(v)
@@ -36,7 +28,6 @@ def to_int(v):
 
 
 def walk(node):
-    """Parcourt tout le JSON (dicts et listes)."""
     yield node
     if isinstance(node, dict):
         for v in node.values():
@@ -47,7 +38,6 @@ def walk(node):
 
 
 def find_key(node, predicate):
-    """Premiere valeur dont le nom de cle verifie predicate (recherche en profondeur)."""
     if isinstance(node, dict):
         for k, v in node.items():
             if predicate(k.lower()) and v not in (None, "", [], {}):
@@ -65,7 +55,6 @@ def find_key(node, predicate):
 
 
 def first_text(v):
-    """Premier texte exploitable dans une valeur (str, dict ou liste)."""
     if isinstance(v, str):
         return v
     if isinstance(v, list) and v:
@@ -77,16 +66,14 @@ def first_text(v):
     return None
 
 
-# ---------- normalisation d'une annonce ----------
 def normalize(item, base_url, src):
-    if "list_id" in item and "subject" in item:  # annonce Leboncoin
+    if "list_id" in item and "subject" in item:
         from .leboncoin import _parse
-        a = _parse(item, {"name": src.get("type", "Voiture"),
-                          "lifespan_km": src.get("lifespan_km", 300000)})
+        a = _parse(item, {"name": src.get("type", "Voiture"), "lifespan_km": src.get("lifespan_km", 300000)})
         a["id"] = f"{src['name']}-{item['list_id']}"
         a["source"] = src["name"]
         return a if a["url"] else None
-    price = None
+
     p = item.get("price") if isinstance(item.get("price"), (dict, int, float, str, list)) else None
     if isinstance(p, list) and p:
         p = p[0]
@@ -97,47 +84,36 @@ def normalize(item, base_url, src):
         price = to_int(find_key(item.get("offers", {}), lambda k: k in ("price", "lowprice")))
     if price is None:
         price = to_int(find_key(item, lambda k: k in ("priceraw", "price")))
-
     km = to_int(find_key(item, lambda k: "mileage" in k or "kilomet" in k or k in ("km", "odometer")))
-    if isinstance(find_key(item, lambda k: "mileage" in k), dict):
-        km = to_int(find_key(find_key(item, lambda k: "mileage" in k), lambda k: k == "value"))
-
-    year_raw = find_key(item, lambda k: "firstregistration" in k or "regdate" in k
-                        or "productiondate" in k or "modeldate" in k or k in ("year", "annee"))
+    mileage = find_key(item, lambda k: "mileage" in k)
+    if isinstance(mileage, dict):
+        km = to_int(find_key(mileage, lambda k: k == "value"))
+    year_raw = find_key(item, lambda k: "firstregistration" in k or "regdate" in k or "productiondate" in k or "modeldate" in k or k in ("year", "annee"))
     m = re.search(r"(19|20)\d{2}", str(year_raw or ""))
     year = int(m.group(0)) if m else None
-
     title = item.get("title") or item.get("name") or item.get("subject")
     if not isinstance(title, str):
         veh = item.get("vehicle") if isinstance(item.get("vehicle"), dict) else item
         parts = [str(veh.get(k, "")) for k in ("make", "model", "modelVersionInput", "version") if isinstance(veh.get(k), (str, int))]
         title = " ".join(p for p in parts if p) or "Annonce"
-
     url = first_text(item.get("url") or item.get("href") or item.get("link") or item.get("@id"))
     if not url:
         return None
     url = urljoin(base_url, url)
-
     city = find_key(item, lambda k: k in ("city", "cityname", "city_label", "addresslocality", "ville"))
     if isinstance(city, dict):
         city = first_text(city)
     image = first_text(item.get("images") or item.get("image") or item.get("pictures") or item.get("thumbnail"))
-
     return {
-        "id": f"{src['name']}-{item.get('id') or url}",
-        "source": src["name"],
-        "type": src.get("type", "Voiture"),
-        "lifespan_km": src.get("lifespan_km", 300000),
-        "title": str(title)[:120],
-        "price": price, "km": km, "year": year,
-        "city": city if isinstance(city, str) else None,
-        "url": url,
+        "id": f"{src['name']}-{item.get('id') or url}", "source": src["name"],
+        "type": src.get("type", "Voiture"), "lifespan_km": src.get("lifespan_km", 300000),
+        "title": str(title)[:120], "price": price, "km": km, "year": year,
+        "city": city if isinstance(city, str) else None, "url": url,
         "image": urljoin(base_url, image) if image else None,
         "published": item.get("firstPublicationDate") or item.get("datePosted"),
     }
 
 
-# ---------- extraction depuis le HTML ----------
 def from_next_data(html):
     m = NEXT_DATA.search(html)
     if not m:
@@ -147,7 +123,7 @@ def from_next_data(html):
     except ValueError:
         return []
     best = []
-    for node in walk(data):  # la plus grande liste d'objets qui ont url + prix
+    for node in walk(data):
         if isinstance(node, list) and len(node) >= 3 and all(isinstance(x, dict) for x in node):
             ok = [x for x in node if ("url" in x or "href" in x) and ("price" in x or "offers" in x or "priceRaw" in x)]
             if len(ok) >= 3 and len(ok) > len(best):
@@ -163,16 +139,23 @@ def from_json_ld(html):
         except ValueError:
             continue
         for node in walk(data):
-            if isinstance(node, dict) and str(node.get("@type", "")).lower() in (
-                    "car", "vehicle", "motorcycle", "product", "listitem"):
+            if isinstance(node, dict) and str(node.get("@type", "")).lower() in ("car", "vehicle", "motorcycle", "product", "listitem"):
                 it = node.get("item", node)
                 if isinstance(it, dict) and ("offers" in it or "price" in it):
                     items.append(it)
     return items
 
 
-def extract(html, base_url, src):
-    if 'class="blocAnnonce' in html:  # ParuVendu
+def extract(html, base_url, src, debug=False):
+    host = urlparse(base_url).netloc.lower()
+    if "moto-station.com" in host or "motostation" in host:
+        from . import motostation
+        ads = motostation.parse_html(html, base_url, debug=debug)
+        if ads:
+            return "Moto Station HTML", ads
+        return None, []
+
+    if 'class="blocAnnonce' in html:
         from . import paruvendu
         ads = paruvendu.parse(html, src)
         if ads:
@@ -180,13 +163,12 @@ def extract(html, base_url, src):
     for name, fn in (("__NEXT_DATA__", from_next_data), ("JSON-LD", from_json_ld)):
         raw = fn(html)
         ads = [normalize(i, base_url, src) for i in raw]
-        ads = list({a["id"]: a for a in ads if a}.values())  # sans doublons
+        ads = list({a["id"]: a for a in ads if a}.values())
         if ads:
             return name, ads
     return None, []
 
 
-# ---------- telechargement ----------
 def with_page(url, param, n):
     u = urlparse(url)
     q = dict(parse_qsl(u.query))
@@ -197,12 +179,20 @@ def with_page(url, param, n):
 def fetch(cfg, debug=False):
     ads = []
     for i, src in enumerate(cfg.get("sources") or []):
+        # Le module Motostation gère lui-même sa pagination (liens next-page
+        # du site) et son extraction HTML dédiée.
+        host = urlparse(src.get("url", "")).netloc.lower()
+        if "moto-station.com" in host or "motostation" in host or "motostation" in src.get("name", "").lower():
+            from . import motostation
+            ads.extend(motostation.fetch(cfg, debug=debug))
+            continue
+
         param = src.get("page_param", "page")
         for n in range(1, cfg["max_pages"] + 1):
             url = with_page(src["url"], param, n)
             try:
                 r = http.get(url, headers=HEADERS, timeout=30, **IMPERSONATE)
-            except Exception as e:  # reseau
+            except Exception as e:
                 print(f"[{src['name']}] page {n} : erreur reseau ({e})")
                 break
             if debug:
@@ -212,11 +202,14 @@ def fetch(cfg, debug=False):
             if r.status_code != 200:
                 print(f"[{src['name']}] page {n} : HTTP {r.status_code}")
                 break
-            how, page = extract(r.text, url, src)
+            how, page = extract(r.text, url, src, debug=debug)
             print(f"[{src['name']}] page {n} : {len(page)} annonces ({how or 'rien trouve'})")
             if not page:
                 break
             ads += page
             time.sleep(2)
+    if cfg.get("leboncoin_mail", {}).get("enabled"):
+        from . import leboncoin_mail
+        ads.extend(leboncoin_mail.fetch(cfg, debug=debug))
     lo, hi = cfg["price"]["min"], cfg["price"]["max"]
-    return [a for a in ads if a["price"] and lo <= a["price"] <= hi]
+    return [a for a in ads if a.get("price") is not None and lo <= a["price"] <= hi]

@@ -17,9 +17,10 @@ categories:
   - { id: "2", name: "Voiture", lifespan_km: 300000 }
   - { id: "3", name: "Moto", lifespan_km: 100000 }
 
-max_pages: 6
-top_n: 150
-keep_without_km: false
+max_pages: 20
+motostation_pages: 20
+top_n: 1000
+keep_without_km: true
 suspicious_km_below: 3000
 
 sources:
@@ -41,14 +42,12 @@ sources:
     page_param: p
     url: "https://www.paruvendu.fr/auto-moto/listefo/default/default?origine=affinage&tri=flagTeteListe&ord=desc&codeINSEE=05046%2C%2C&ray=300&r=VMOMO000&trub=MO&px0=100&px1=1500"
 
-  - name: Leboncoin-auto
-    type: Voiture
-    lifespan_km: 300000
-    page_param: page
-    url: "https://www.leboncoin.fr/recherche?category=2&price=100-1500&locations=Embrun_05200__44.5667_6.4958_5000_300000&sort=time&order=desc"
-
-  - name: Leboncoin-moto
-    type: Moto
+  - name: motostation 
+    type: moto
     lifespan_km: 100000
     page_param: page
-    url: "https://www.leboncoin.fr/recherche?category=3&price=100-1500&locations=Embrun_05200__44.5667_6.4958_5000_300000&sort=time&order=desc"
+    url: "https://moto-occasion.moto-station.com/motos?price_max=1500&id_geographical_area=13&particulier=0&professionnel=0&is_first_hand=0&is_guarantee=0&is_sale=0&search_ok=1"
+
+leboncoin_mail:
+  enabled: true
+  days: 30

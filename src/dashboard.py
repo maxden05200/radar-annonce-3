@@ -32,29 +32,54 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 .p{font-size:18px;font-weight:700}.m{color:var(--mute);font-size:13px}
 .score{display:inline-block;background:var(--acc);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
 .new{background:#d98a00}.fav{border:0;background:none;font-size:24px;line-height:1;padding:8px 10px;color:var(--mute);cursor:pointer;align-self:flex-start}.fav.on{color:#e0a100}.warn{color:var(--bad);font-size:12px}
+.filters{margin-top:8px}.filters summary{cursor:pointer;color:var(--acc);font-weight:600}.filters .bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.filters input,.filters select{width:100%;min-width:0;padding:8px;border:1px solid #8886;border-radius:8px;background:var(--card);color:var(--ink);font:inherit}.filters label{font-size:12px;color:var(--mute)}.unknown{background:#777}.count{margin-top:8px;color:var(--mute);font-size:13px}
 </style></head><body>
 <header><h1>Radar annonces</h1>
 <div class="sub">Mis a jour : __UPDATED__ &middot; __COUNT__ annonces</div>
 <div class="bar"><button data-f="all" class="on">Tout</button><button data-f="Voiture">Voitures</button>
 <button data-f="Moto">Motos</button><button data-f="new">Nouvelles</button><button data-f="fav">&#9733; Favoris</button>
-<select id="s"><option value="score">Meilleur rapport</option><option value="price">Prix croissant</option>
-<option value="km">Km croissant</option><option value="date">Plus recentes</option></select></div></header>
+<select id="s"><option value="deal">Meilleures affaires</option><option value="score">Meilleur rapport</option><option value="price">Prix croissant</option>
+<option value="km">Km croissant</option><option value="date">Plus recentes</option></select></div>
+<details class="filters"><summary>Filtres de recherche</summary><div class="bar">
+<label>Marque / modèle<input id="q" type="search" placeholder="Ex. Yamaha, Clio"></label>
+<label>Site<select id="source"><option value="">Tous les sites</option></select></label>
+<label>Prix maximum (€)<input id="budget" type="number" min="0" placeholder="Sans limite"></label>
+<label>Kilométrage maximum<input id="maxkm" type="number" min="0" placeholder="Sans limite"></label>
+<label>Année minimum<input id="year" type="number" min="1900" placeholder="Sans limite"></label>
+<label>Kilométrage<select id="kmstate"><option value="">Tous</option><option value="known">Connu</option><option value="unknown">Inconnu</option></select></label>
+<label>Type d’annonce<select id="flag"><option value="">Toutes</option><option value="pieces">Pour pièces</option><option value="lot">Ventes en lot</option><option value="special">Pièces ou lots</option><option value="clean">Sans avertissement détecté</option><option value="warning">Avec avertissement</option></select></label><button id="reset" type="button">Réinitialiser les filtres</button></div></details><div id="count" class="count" aria-live="polite"></div></header>
 <main id="list"></main>
 <script>
-const ADS=__DATA__;let f="all",s="score";
+const ADS=__DATA__;let f="all",s="deal";
 const L=document.getElementById("list");
 let FAV=new Set();try{FAV=new Set(JSON.parse(localStorage.getItem("fav")||"[]"))}catch(e){}
 function saveFav(){try{localStorage.setItem("fav",JSON.stringify([...FAV]))}catch(e){}}
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
-function draw(){let a=ADS.filter(x=>f=="all"||x.type==f||(f=="new"&&x.is_new)||(f=="fav"&&FAV.has(x.id)));
-const k={score:(x,y)=>y.score-x.score,price:(x,y)=>x.price-y.price,km:(x,y)=>(x.km??1e9)-(y.km??1e9),date:(x,y)=>(y.published||"").localeCompare(x.published||"")};
-a.sort(k[s]);L.innerHTML=a.map(x=>`<a class="card" href="${x.url}" target="_blank" rel="noopener">
-<img loading="lazy" src="${x.image||""}" alt=""><div class="in"><div class="t">${x.title}</div>
-<div class="p">${x.price} &euro; <span class="score">${x.score}/100</span>${x.is_new?' <span class="score new">nouveau</span>':''}</div>
-<div class="m">${x.km!=null?x.km.toLocaleString("fr-FR")+" km":"km ?"} &middot; ${x.year||"?"} &middot; ${x.type}</div>
-<div class="m">${x.city||""} &middot; ${x.source}</div>${x.suspicious?'<div class="warn">Km tres bas : a verifier</div>':''}</div><button class="fav${FAV.has(x.id)?' on':''}" data-id="${x.id}" aria-label="Favori">${FAV.has(x.id)?'\u2605':'\u2606'}</button></a>`).join("")||"<p>Aucune annonce.</p>";
+const el=id=>document.getElementById(id);
+const fields=["q","source","budget","maxkm","year","kmstate","flag"];
+const norm=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl=v=>{try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?esc(u.href):""}catch(e){return ""}};
+[...new Set(ADS.map(x=>x.source).filter(Boolean))].sort().forEach(v=>el("source").add(new Option(v,v)));
+function flagMatch(x){const v=el("flag").value, flags=x.flags||[];return !v||(v==="special"?flags.some(z=>["pieces","lot"].includes(z.id)):v==="clean"?!flags.length:v==="warning"?!!flags.length:flags.some(z=>z.id===v));}
+function draw(){let a=ADS.filter(x=>(f=="all"||x.type==f||(f=="new"&&x.is_new)||(f=="fav"&&FAV.has(x.id)))
+&&norm(x.title).includes(norm(el("q").value.trim()))
+&&(!el("source").value||x.source===el("source").value)
+&&(!el("budget").value||x.price<=Number(el("budget").value))
+&&(!el("maxkm").value||(x.km!=null&&x.km<=Number(el("maxkm").value)))
+&&(!el("year").value||(x.year!=null&&x.year>=Number(el("year").value)))
+&&(el("kmstate").value!=="known"||x.km!=null)
+&&(el("kmstate").value!=="unknown"||x.km==null)&&flagMatch(x));
+el("count").textContent=`${a.length} / ${ADS.length} annonces`;
+const k={deal:(x,y)=>(y.deal_score??-1)-(x.deal_score??-1),score:(x,y)=>y.score-x.score,price:(x,y)=>x.price-y.price,km:(x,y)=>(x.km??1e9)-(y.km??1e9),date:(x,y)=>(y.published||"").localeCompare(x.published||"")};
+a.sort(k[s]);L.innerHTML=a.map(x=>`<a class="card" href="${safeUrl(x.url)}" target="_blank" rel="noopener">
+<img loading="lazy" src="${safeUrl(x.image)}" alt=""><div class="in"><div class="t">${esc(x.title)}</div>
+<div class="p">${esc(x.price)} &euro; ${x.km==null?'<span class="score unknown">Non noté</span>':`<span class="deal">${esc(s==="deal"?x.deal_score:x.score)}/100</span>`}${x.is_new?' <span class="score new">nouveau</span>':''}</div>
+<div class="m">${x.km!=null?x.km.toLocaleString("fr-FR")+" km":"km ?"} &middot; ${esc(x.year||"?")} &middot; ${esc(x.type)}</div>
+<div class="m">${x.cost_per_1000km!=null?esc(x.cost_per_1000km)+" € / 1 000 km restants estimés":"Kilométrage non renseigné"}</div><div class="m">${esc(x.city)} &middot; ${esc(x.source)}</div>${(x.flags||[]).map(z=>`<div class="warn">${esc(z.label)}</div>`).join("")}${x.suspicious?'<div class="warn">Km tres bas : a verifier</div>':''}</div><button class="fav${FAV.has(x.id)?' on':''}" data-id="${esc(x.id)}" aria-label="Favori">${FAV.has(x.id)?'\u2605':'\u2606'}</button></a>`).join("")||"<p>Aucune annonce.</p>";
 L.querySelectorAll(".fav").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const i=b.dataset.id;FAV.has(i)?FAV.delete(i):FAV.add(i);saveFav();draw()})}
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{f=b.dataset.f;document.querySelectorAll("[data-f]").forEach(c=>c.classList.toggle("on",c==b));draw()});
+fields.forEach(id=>el(id).addEventListener("input",draw));el("reset").onclick=()=>{fields.forEach(id=>el(id).value="");draw()};
 document.getElementById("s").onchange=e=>{s=e.target.value;draw()};draw();
 </script></body></html>"""
 
@@ -64,8 +89,8 @@ def build(ads, path="docs/index.html"):
     safe = []
     for a in ads:
         b = dict(a)
-        b["title"] = html.escape(b["title"] or "")
-        b["city"] = html.escape(b["city"] or "")
+        b["title"] = b.get("title") or ""
+        b["city"] = b.get("city") or ""
         safe.append(b)
     data = json.dumps(safe, ensure_ascii=False).replace("</", "<\\/")
     page = (PAGE.replace("__DATA__", data)

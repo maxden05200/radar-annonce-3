@@ -2,3 +2,4 @@ pyyaml
 requests
 curl_cffi
 playwright
+beautifulsoup4
