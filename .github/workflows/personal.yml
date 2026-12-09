@@ -1,4 +1,4 @@
-name: Radar personnel V8.3
+name: Radar personnel V8.3.1
 on:
   schedule:
     - cron: '37 * * * *'
@@ -24,6 +24,9 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_USER_ID: ${{ secrets.SUPABASE_USER_ID }}
+          ICLOUD_EMAIL: ${{ secrets.ICLOUD_EMAIL }}
+          ICLOUD_PASSWORD: ${{ secrets.ICLOUD_PASSWORD }}
         run: python personal_scan.py
       - name: Notifications personnelles
         env:

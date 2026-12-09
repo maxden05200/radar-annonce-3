@@ -12,17 +12,22 @@ def criteria(p): return {k:p[k] for k in KEYS}
 def collect(cfg,p,cache):
     cfg=preferences.apply(copy.deepcopy(cfg),p)
     notes=['Rayon appliqué par AutoScout24 et ParuVendu ; distance exacte non vérifiée.']
+    owner = bool(os.environ.get('SUPABASE_USER_ID')) and p['user_id'] == os.environ['SUPABASE_USER_ID']
+    mail_enabled = owner and 'leboncoin' in p['sources']
     cfg['leboncoin_mail']['enabled']=False
-    if 'leboncoin' in p['sources']: notes.append('Leboncoin reste sur le Radar historique : alertes mail non personnalisables.')
-    if 'motostation' in p['sources']: notes.append('Motostation non inclus : zone fixe non personnalisable.')
+    if mail_enabled: notes.append('Leboncoin : alertes mail existantes, zone fixe.')
+    if owner and 'motostation' in p['sources']: notes.append('Motostation : zone historique fixe.')
     raw=[]
     for src in cfg['sources']:
-        if src['name'].strip().lower()=='motostation': continue
+        if src['name'].strip().lower()=='motostation' and not owner: continue
         key=(src['name'],src['url'])
         if key not in cache:
             one=copy.deepcopy(cfg);one['sources']=[src]
             cache[key]=generic.fetch(one)
         raw.extend(copy.deepcopy(cache[key]))
+    if mail_enabled:
+        from src import leboncoin_mail
+        raw.extend(leboncoin_mail.fetch(cfg))
     for a in raw: a['type']='Moto' if a['type'].lower()=='moto' else 'Voiture'
     ads=score.enrich(list({a['id']:a for a in raw}.values()),cfg)
     return [a for a in ads if preferences.matches(a,p)][:cfg['top_n']], ' '.join(notes)
