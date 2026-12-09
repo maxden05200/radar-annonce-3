@@ -1,0 +1,59 @@
+"""Private beta snapshots. Never write personal data to Git or Pages."""
+import copy, json, os, time
+from datetime import datetime, timezone
+import requests, yaml
+from src import preferences, generic, score
+
+KEYS=('vehicle_type','price_min','price_max','city','postal_code','radius_km','mileage_max','year_min','include_parts','include_lots','sources')
+PUBLIC=('id','source','type','title','price','km','year','city','url','image','published','score','deal_score','cost_per_1000km','flags','suspicious','is_new','first_seen')
+
+def criteria(p): return {k:p[k] for k in KEYS}
+
+def collect(cfg,p,cache):
+    cfg=preferences.apply(copy.deepcopy(cfg),p)
+    notes=['Rayon appliqué par AutoScout24 et ParuVendu ; distance exacte non vérifiée.']
+    cfg['leboncoin_mail']['enabled']=False
+    if 'leboncoin' in p['sources']: notes.append('Leboncoin reste sur le Radar historique : alertes mail non personnalisables.')
+    if 'motostation' in p['sources']: notes.append('Motostation non inclus : zone fixe non personnalisable.')
+    raw=[]
+    for src in cfg['sources']:
+        if src['name'].strip().lower()=='motostation': continue
+        key=(src['name'],src['url'])
+        if key not in cache:
+            one=copy.deepcopy(cfg);one['sources']=[src]
+            cache[key]=generic.fetch(one)
+        raw.extend(copy.deepcopy(cache[key]))
+    for a in raw: a['type']='Moto' if a['type'].lower()=='moto' else 'Voiture'
+    ads=score.enrich(list({a['id']:a for a in raw}.values()),cfg)
+    return [a for a in ads if preferences.matches(a,p)][:cfg['top_n']], ' '.join(notes)
+
+def snapshot(ads,old,now):
+    seen=dict(old.get('seen',{})); initialized=bool(old)
+    for a in ads:
+        first=seen.setdefault(a['id'],now if initialized else 0)
+        a['first_seen']=first; a['is_new']=0<first<=now and now-first<86400
+    return [{k:a.get(k) for k in PUBLIC} for a in ads],seen
+
+def main():
+    base=os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'
+    key=os.environ['SUPABASE_SERVICE_ROLE_KEY']; h={'apikey':key,'Authorization':'Bearer '+key}
+    def call(method,table,**kw):
+        r=requests.request(method,base+table,headers=h,timeout=40,**kw)
+        if not r.ok: raise RuntimeError(f'Supabase {table}: HTTP {r.status_code}')
+        return r.json() if r.content else None
+    rows=call('GET','radar_preferences',params={'select':'*','order':'user_id','limit':11})
+    if len(rows)>10: raise RuntimeError('Beta limitée à 10 comptes')
+    cfg=yaml.safe_load(open('config.yaml'));cache={};errors=0
+    for i,p in enumerate(rows,1):
+        try:
+            old=call('GET','radar_results',params={'user_id':'eq.'+p['user_id'],'select':'seen'})
+            ads,notes=collect(cfg,p,cache); now=time.time()
+            ads,seen=snapshot(ads,old[0] if old else {},now)
+            payload=dict(user_id=p['user_id'],ads=ads,seen=seen,criteria=criteria(p),notes=notes,updated_at=datetime.now(timezone.utc).isoformat())
+            r=requests.post(base+'radar_results',headers={**h,'Prefer':'resolution=merge-duplicates'},params={'on_conflict':'user_id'},json=payload,timeout=40)
+            if not r.ok: raise RuntimeError(f'Ecriture HTTP {r.status_code}')
+            print(f'Compte {i}: {len(ads)} annonces')
+        except Exception as e:
+            errors+=1;print(f'Compte {i}: échec ({type(e).__name__})')
+    if errors: raise SystemExit(1)
+if __name__=='__main__':main()
