@@ -38,7 +38,8 @@ jobs:
           SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
           SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
         run: python run.py
-      - name: Notifications
+      - name: Notifications historiques (test uniquement)
+        if: ${{ inputs.push_test == true }}
         env:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
