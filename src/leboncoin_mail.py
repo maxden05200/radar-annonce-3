@@ -10,6 +10,7 @@ from email.parser import BytesParser
 from email.utils import parseaddr
 from datetime import datetime, timedelta
 from html import unescape
+from bs4 import BeautifulSoup
 
 SENDER = 'alerte@recherche.leboncoin.fr'
 
@@ -23,6 +24,34 @@ def parse(raw, cfg):
         return []
     text = plain.get_content()
     markup = unescape(html.get_content())
+    subject = str(msg.get('Subject', ''))
+    grouped = re.fullmatch(r'(Voitures|Motos)\s*:\s*(\d+)\s+nouveaux résultats', subject, re.I)
+    if grouped:
+        kind = 'Voiture' if grouped[1].lower() == 'voitures' else 'Moto'
+        soup = BeautifulSoup(html.get_content(), 'html.parser')
+        results = {}
+        for a in soup.find_all('a', href=True):
+            link = re.match(r'^https://www\.leboncoin\.fr/vi/(\d+)\.htm(?:[?#]|$)', a['href'])
+            if not link:
+                continue
+            fields = list(a.stripped_strings)
+            if len(fields) != 3:
+                continue
+            title, price_text, location = fields
+            price = re.fullmatch(r'([\d\s]+)\s*€', price_text)
+            city = re.fullmatch(r'(.+?)\s+\d{5}', location)
+            if not price or not city:
+                continue
+            row = a.find_parent('tr')
+            image = re.search(r'https://img\.leboncoin\.fr/api/v1/lbcpb1/images/[\w/.-]+\?rule=ad-small', str(row)) if row else None
+            ident = link[1]
+            results[ident] = dict(id='lbc-'+ident, source='Leboncoin', type=kind,
+                lifespan_km=300000 if kind=='Voiture' else 100000,
+                title=title[:120], price=int(re.sub(r'\D','',price[1])), km=None,
+                year=None, city=city[1], url='https://www.leboncoin.fr/vi/'+ident+'.htm',
+                image=image[0] if image else None, published=None)
+        print(f'[Leboncoin-mail] {kind}: {len(results)} fiches dans une alerte de {grouped[2]} resultats (zone de la recherche mail)')
+        return list(results.values())
     home = cfg['home']
     pattern = r'(?im)^\s*(Voitures|Motos)\s*,\s*' + re.escape(home['city']) + r'\s*\(' + re.escape(str(home['zipcode'])) + r'\)\s*\+\s*' + str(home['radius_km']) + r'\s*km\b'
     category = re.search(pattern, text)

@@ -23,7 +23,7 @@ def main():
         ads=json.JSONDecoder().raw_decode(Path('docs/index.html').read_text().split('const ADS=',1)[1])[0]
         state['pending']={k:a for k,a in state['pending'].items() if eligible(a)}
         for a in ads:
-            if a.get('is_new') and eligible(a):
+            if a.get('is_first_detection', a.get('is_new', False)) and eligible(a):
                 state['pending'][a['id']]={k:a.get(k) for k in ('title','type','price','deal_score')}
         save()
         iso=now.isocalendar(); period=f'{iso.year}-W{iso.week:02d}' if freq=='weekly' else day

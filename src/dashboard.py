@@ -37,7 +37,7 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 <header><h1>Radar annonces</h1><a href="preferences.html" style="color:var(--acc)">Paramètres V7</a>
 <div id="offline" class="sub" hidden>Hors connexion — dernières annonces enregistrées</div><div class="sub">Mis a jour : __UPDATED__ &middot; __COUNT__ annonces</div>
 <div class="bar"><button data-f="all" class="on">Tout</button><button data-f="Voiture">Voitures</button>
-<button data-f="Moto">Motos</button><button data-f="new">Nouvelles</button><button data-f="fav">&#9733; Favoris</button>
+<button data-f="Moto">Motos</button><button data-f="new">Nouvelles (__NEW_COUNT__)</button><button data-f="fav">&#9733; Favoris</button>
 <select id="s"><option value="deal">Meilleures affaires</option><option value="score">Meilleur rapport</option><option value="price">Prix croissant</option>
 <option value="km">Km croissant</option><option value="date">Plus recentes</option></select></div>
 <details class="filters"><summary>Filtres de recherche</summary><div class="bar">
@@ -108,6 +108,7 @@ def build(ads, path="docs/index.html"):
         safe.append(b)
     data = json.dumps(safe, ensure_ascii=False).replace("</", "<\\/")
     page = (PAGE.replace("__DATA__", data)
-            .replace("__UPDATED__", now).replace("__COUNT__", str(len(ads))))
+            .replace("__UPDATED__", now).replace("__COUNT__", str(len(ads)))
+            .replace("__NEW_COUNT__", str(sum(bool(a.get("is_new")) for a in ads))))
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(page)

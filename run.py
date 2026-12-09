@@ -3,6 +3,7 @@ import json
 import os
 import random
 import sys
+from datetime import datetime, timezone
 
 import yaml
 
@@ -29,6 +30,24 @@ def demo_ads():
     return ads
 
 
+def mark_new(ads, path=SEEN, now=None):
+    now = datetime.now(timezone.utc).timestamp() if now is None else now
+    old = json.load(open(path)) if os.path.exists(path) else {}
+    # Legacy IDs have no known detection date: do not mark them new again.
+    seen = dict.fromkeys(old, 0) if isinstance(old, list) else old
+    initialized = bool(seen)
+    for a in ads:
+        ident = a['id']
+        first = ident not in seen
+        if first:
+            seen[ident] = now if initialized else 0
+        a['is_first_detection'] = first and initialized
+        a['is_new'] = 0 < seen[ident] <= now and now - seen[ident] < 86400
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path, 'w') as f:
+        json.dump(seen, f, sort_keys=True)
+
+
 def main():
     cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
     pref = None if "--demo" in sys.argv else preferences.load()
@@ -46,11 +65,7 @@ def main():
     ads = {a["id"]: a for a in ads}.values()  # dedoublonnage
     ads = [a for a in score.enrich(list(ads), cfg) if preferences.matches(a, pref)][: cfg["top_n"]]
 
-    seen = set(json.load(open(SEEN))) if os.path.exists(SEEN) else set()
-    for a in ads:
-        a["is_new"] = a["id"] not in seen and bool(seen)
-    os.makedirs("docs", exist_ok=True)
-    json.dump(sorted(seen | {a["id"] for a in ads}), open(SEEN, "w"))
+    mark_new(ads)
 
     dashboard.build(ads)
     print(f"{len(ads)} annonces ecrites dans docs/index.html")
