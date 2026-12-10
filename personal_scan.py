@@ -47,12 +47,15 @@ def main():
         if not r.ok: raise RuntimeError(f'Supabase {table}: HTTP {r.status_code}')
         return r.json() if r.content else None
     rows=call('GET','radar_preferences',params={'select':'*','order':'user_id','limit':11})
+    access={a['user_id']:a for a in call('GET','radar_access')}
+    rows=[p for p in rows if access.get(p['user_id'],{}).get('active')]
     if len(rows)>10: raise RuntimeError('Beta limitée à 10 comptes')
     cfg=yaml.safe_load(open('config.yaml'));cache={};errors=0
     for i,p in enumerate(rows,1):
         try:
             old=call('GET','radar_results',params={'user_id':'eq.'+p['user_id'],'select':'seen'})
-            ads,notes=collect(cfg,p,cache); now=time.time()
+            effective={**p,'sources':[s for s in p['sources'] if s in access[p['user_id']]['sources']]}
+            ads,notes=collect(cfg,effective,cache); now=time.time()
             ads,seen=snapshot(ads,old[0] if old else {},now)
             payload=dict(user_id=p['user_id'],ads=ads,seen=seen,criteria=criteria(p),notes=notes,updated_at=datetime.now(timezone.utc).isoformat())
             r=requests.post(base+'radar_results',headers={**h,'Prefer':'resolution=merge-duplicates'},params={'on_conflict':'user_id'},json=payload,timeout=40)

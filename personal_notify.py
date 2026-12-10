@@ -31,12 +31,13 @@ def main():
         if not r.ok: raise RuntimeError(f'{table}: HTTP {r.status_code}')
         return r.json() if r.content else None
     prefs={p['user_id']:p for p in call('GET','radar_preferences')}; results={r['user_id']:r for r in call('GET','radar_results')}; states={s['endpoint']:s['state'] for s in call('GET','radar_notification_state')}
+    access={a['user_id']:a for a in call('GET','radar_access')}
     now=datetime.now(ZoneInfo('Europe/Paris')); errors=0
     with tempfile.NamedTemporaryFile(mode='w',suffix='.pem') as f:
         f.write(os.environ['VAPID_PRIVATE_KEY']);f.flush()
         for sub in call('GET','radar_push_subscriptions'):
             endpoint=sub['endpoint']; uid=sub['user_id']; p=prefs.get(uid); r=results.get(uid)
-            if not p or not r: continue
+            if not p or not r or not access.get(uid,{}).get('active'): continue
             try:
                 if not allowed(sub['subscription']): continue
                 created=datetime.fromisoformat(sub['created_at'].replace('Z','+00:00')).timestamp()
