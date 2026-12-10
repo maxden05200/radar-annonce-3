@@ -39,6 +39,13 @@ def snapshot(ads,old,now):
         a['first_seen']=first; a['is_new']=0<first<=now and now-first<86400
     return [{k:a.get(k) for k in PUBLIC} for a in ads],seen
 
+def activity(outcome,detail):
+    try:
+        key=os.environ['SUPABASE_SERVICE_ROLE_KEY']
+        r=requests.post(os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/radar_activity',headers={'apikey':key,'Authorization':'Bearer '+key},json={'kind':'scan','outcome':outcome,'detail':detail[:120]},timeout=10)
+        if not r.ok: print('Journal activité indisponible:',r.status_code)
+    except Exception: print('Journal activité indisponible')
+
 def main():
     base=os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'
     key=os.environ['SUPABASE_SERVICE_ROLE_KEY']; h={'apikey':key,'Authorization':'Bearer '+key}
@@ -72,8 +79,8 @@ def main():
                 if not history or history[-1]['price']!=ad['price']:
                     history.append({'price':ad['price'],'at':datetime.now(timezone.utc).isoformat()})
                 call('PATCH','radar_favorites',params={'user_id':'eq.'+p['user_id'],'ad_id':'eq.'+fav['ad_id']},json={'ad':ad,'history':history})
-            print(f'Compte {i}: {len(ads)} annonces')
+            print(f'Compte {i}: {len(ads)} annonces'); activity('ok',f'{len(ads)} annonces')
         except Exception as e:
-            errors+=1;print(f'Compte {i}: échec ({type(e).__name__})')
+            errors+=1;print(f'Compte {i}: échec ({type(e).__name__})'); activity('error',type(e).__name__)
     if errors: raise SystemExit(1)
 if __name__=='__main__':main()

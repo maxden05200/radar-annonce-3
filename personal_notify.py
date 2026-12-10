@@ -24,6 +24,13 @@ def plan(p,r,state,now,created,free=False):
     due=freq=='instant' or (now.time()>=time.fromisoformat(p['notification_time']) and state.get('last')!=period and (freq!='weekly' or now.weekday()==0))
     return state,bool(pending and due),period
 
+def activity(outcome,detail):
+    try:
+        key=os.environ['SUPABASE_SERVICE_ROLE_KEY']
+        r=requests.post(os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/radar_activity',headers={'apikey':key,'Authorization':'Bearer '+key},json={'kind':'push','outcome':outcome,'detail':detail[:120]},timeout=10)
+        if not r.ok: print('Journal activité indisponible:',r.status_code)
+    except Exception: print('Journal activité indisponible')
+
 def main():
     base=os.environ['SUPABASE_URL'].rstrip('/')+'/rest/v1/'; key=os.environ['SUPABASE_SERVICE_ROLE_KEY']; h={'apikey':key,'Authorization':'Bearer '+key}
     def call(method,table,params=None,data=None):
@@ -51,7 +58,7 @@ def main():
                 except WebPushException as e:
                     if e.response is not None and e.response.status_code in (404,410): call('DELETE','radar_push_subscriptions',{'endpoint':'eq.'+endpoint});continue
                     raise
-                state['sent']=list(set(state.get('sent',[]))|set(state['pending']));state['pending']={};state['last']=period;save();print('Notification personnelle envoyée')
-            except Exception as e: errors+=1;print('Échec notification:',type(e).__name__)
+                state['sent']=list(set(state.get('sent',[]))|set(state['pending']));state['pending']={};state['last']=period;save();print('Notification personnelle envoyée'); activity('ok','Envoi push accepté')
+            except Exception as e: errors+=1;print('Échec notification:',type(e).__name__); activity('error',type(e).__name__)
     if errors: raise SystemExit(1)
 if __name__=='__main__':main()
