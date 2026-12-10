@@ -1,19 +1,4 @@
-// Service worker : fonctionne hors ligne avec la derniere version vue.
-const CACHE = "radar-v1";
-self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "manifest.json", "icon-192.png"])).then(() => self.skipWaiting()));
-});
-self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
-});
-self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
-  if (new URL(e.request.url).origin !== location.origin) return; // photos : reseau direct
-  e.respondWith(
-    fetch(e.request).then(r => {
-      const copy = r.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
-      return r;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match("./")))
-  );
-});
+self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('radar-auto-moto-'))await caches.delete(k);await self.clients.claim()})()));
+self.addEventListener('push',event=>{let data={};try{data=event.data.json()}catch(e){}event.waitUntil(self.registration.showNotification(data.title||'Radar Auto Moto',{body:data.body||'Consulte ton radar.',icon:'./icon-192.png',tag:data.tag||'radar-daily',data:{url:self.registration.scope}}));});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil(self.clients.openWindow(event.notification.data?.url||self.registration.scope));});

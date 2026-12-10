@@ -1,15 +1,11 @@
 name: Radar automatique
 on:
-  schedule:
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
-    inputs:
-      push_test:
-        description: Notification de test
-        type: boolean
-        default: false
+  push:
+    branches: [main]
+    paths: ['pwa/**', '.github/workflows/daily.yml']
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 concurrency:
@@ -24,48 +20,11 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install -r requirements.txt pywebpush
-      - name: Collecter les annonces
-        env:
-          ICLOUD_EMAIL: ${{ secrets.ICLOUD_EMAIL }}
-          ICLOUD_PASSWORD: ${{ secrets.ICLOUD_PASSWORD }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_USER_ID: ${{ secrets.SUPABASE_USER_ID }}
-          SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
-          SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
-        run: python run.py
-      - name: Notifications historiques (test uniquement)
-        if: ${{ inputs.push_test == true }}
-        env:
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
-          ICLOUD_EMAIL: ${{ secrets.ICLOUD_EMAIL }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-          SUPABASE_USER_ID: ${{ secrets.SUPABASE_USER_ID }}
-          SUPABASE_EMAIL: ${{ secrets.SUPABASE_EMAIL }}
-          SUPABASE_PASSWORD: ${{ secrets.SUPABASE_PASSWORD }}
-          PUSH_TEST: ${{ inputs.push_test }}
-        run: python notify.py
-      - name: Enregistrer les resultats
-        run: |
-          git config user.name radar-bot
-          git config user.email radar-bot@users.noreply.github.com
-          git add docs/index.html docs/seen.json docs/push_state.json
-          if ! git diff --cached --quiet; then
-            git commit -m "Mise a jour des annonces"
-            git pull --rebase origin main
-            git push origin main
-          fi
       - uses: actions/configure-pages@v5
       - name: Preparer la publication
         run: |
           mkdir -p publication
-          cp docs/index.html publication/
+          cp pwa/index.html pwa/session.js publication/
           cp pwa/preferences.html pwa/personal.html pwa/admin.html publication/
           cp pwa/manifest.json pwa/sw.js pwa/icon-192.png pwa/icon-512.png pwa/apple-touch-icon.png publication/
       - uses: actions/upload-pages-artifact@v3

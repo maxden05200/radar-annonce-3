@@ -43,7 +43,7 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 <label>Kilométrage<select id="kmstate"><option value="">Tous</option><option value="known">Connu</option><option value="unknown">Inconnu</option></select></label>
 <label>Type d’annonce<select id="flag"><option value="">Toutes</option><option value="pieces">Pour pièces</option><option value="lot">Ventes en lot</option><option value="special">Pièces ou lots</option><option value="clean">Sans avertissement détecté</option><option value="warning">Avec avertissement</option></select></label><button id="reset" type="button">Réinitialiser les filtres</button></div></details><div id="count" class="count" aria-live="polite"></div></header>
 <main id="list"></main>
-<script>
+<script src="session.js"></script><script>
 const ADS=[];let f="all",s="deal";
 const L=document.getElementById("list");
 let FAV=new Set(),favKey=null, records=new Map(), cloud=null, uid=null, busy=false;
@@ -83,12 +83,13 @@ fields.forEach(id=>el(id).addEventListener("input",draw));el("reset").onclick=()
 document.getElementById("s").onchange=e=>{s=e.target.value;draw()};draw();
 
 async function loadPersonal(){
- const status=el('personalStatus');const token=sessionStorage.getItem('radar_personal_token');
- if(!token){status.textContent='Connecte-toi dans les paramètres.';return;}
+ const status=el('personalStatus');let token;try{token=(await radarSession())?.access_token}catch(e){}
+ if(!token){location.replace('preferences.html?home=1');return;}
  try{
  const base='https://wixmftjexaeylwivgoia.supabase.co',key='sb_publishable_lscl30Gxsm0nMuU8X7y1ww_FwvobAHi';
  const h={apikey:key,Authorization:'Bearer '+token};
  const get=async path=>{const r=await fetch(base+path,{headers:h,cache:'no-store'});if(!r.ok)throw Error('Session expirée ou service indisponible');return r.json()};
+ const active=await fetch(base+'/rest/v1/rpc/radar_is_active',{method:'POST',headers:{...h,'Content-Type':'application/json'},body:'{}'});if(!active.ok||await active.json()!==true){localStorage.removeItem('radar_session_v853');sessionStorage.removeItem('radar_personal_token');location.replace('preferences.html?home=1');return;}
  const [p]=await get('/rest/v1/radar_preferences?select=*');
  const [r]=await get('/rest/v1/radar_results?select=ads,updated_at,criteria,notes');
  if(!p||!r){status.textContent='En attente de la première collecte personnelle.';return;}
