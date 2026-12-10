@@ -53,8 +53,11 @@ def main():
     cfg=yaml.safe_load(open('config.yaml'));cache={};errors=0
     for i,p in enumerate(rows,1):
         try:
-            old=call('GET','radar_results',params={'user_id':'eq.'+p['user_id'],'select':'seen'})
+            old=call('GET','radar_results',params={'user_id':'eq.'+p['user_id'],'select':'seen,updated_at,criteria'})
             effective={**p,'sources':[s for s in p['sources'] if s in access[p['user_id']]['sources']]}
+            free=access[p['user_id']]['tier']=='free' and p['user_id']!=os.environ.get('SUPABASE_USER_ID')
+            if free and old and old[0].get('updated_at') and time.time()-datetime.fromisoformat(old[0]['updated_at'].replace('Z','+00:00')).timestamp()<21600:
+                print(f'Compte {i}: collecte Free différée'); continue
             ads,notes=collect(cfg,effective,cache); now=time.time()
             ads,seen=snapshot(ads,old[0] if old else {},now)
             payload=dict(user_id=p['user_id'],ads=ads,seen=seen,criteria=criteria(p),notes=notes,updated_at=datetime.now(timezone.utc).isoformat())

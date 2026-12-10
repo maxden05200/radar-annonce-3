@@ -9,13 +9,13 @@ def allowed(s):
     u=urlsplit(s['endpoint']); h=u.hostname or ''
     return u.scheme=='https' and not u.username and not u.password and u.port in (None,443) and (h in ('fcm.googleapis.com','updates.push.services.mozilla.com','web.push.apple.com') or h.endswith('.push.apple.com') or h.endswith('.notify.windows.com'))
 
-def plan(p,r,state,now,created):
+def plan(p,r,state,now,created,free=False):
     state=dict(state); sent=set(state.get('sent',[])); pending=state.get('pending',{})
     if not p['notifications_enabled'] or p['notification_frequency']=='off':
         state['pending']={}; state['cutoff']=now.timestamp(); return state,False,''
     if any(p.get(k)!=v for k,v in r['criteria'].items()): return state,False,''
     cutoff=max(created,state.get('cutoff',0)); freq=p['notification_frequency']
-    def eligible(a): return 0<(a.get('price') or 0)<=p['notification_price_max'] and a.get('deal_score') is not None and a['deal_score']>=p['min_score']
+    def eligible(a): return 0<(a.get('price') or 0)<=p['notification_price_max'] and (free or (a.get('deal_score') is not None and a['deal_score']>=p['min_score']))
     pending={k:a for k,a in pending.items() if eligible(a) and k not in sent}
     for a in r['ads']:
         if a.get('first_seen',0)>cutoff and a['id'] not in sent and eligible(a): pending[a['id']]={k:a.get(k) for k in ('price','deal_score')}
@@ -41,7 +41,7 @@ def main():
             try:
                 if not allowed(sub['subscription']): continue
                 created=datetime.fromisoformat(sub['created_at'].replace('Z','+00:00')).timestamp()
-                state,due,period=plan(p,r,states.get(endpoint,{}),now,created)
+                state,due,period=plan(p,r,states.get(endpoint,{}),now,created,access[uid]['tier']=='free' and uid!=os.environ.get('SUPABASE_USER_ID'))
                 def save(): call('POST','radar_notification_state',{'on_conflict':'endpoint'},{'endpoint':endpoint,'state':state})
                 save()
                 if not due: continue
