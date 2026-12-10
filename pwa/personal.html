@@ -28,7 +28,7 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 .new{background:#d98a00}.fav{border:0;background:none;font-size:24px;line-height:1;padding:8px 10px;color:var(--mute);cursor:pointer;align-self:flex-start}.fav.on{color:#e0a100}.warn{color:var(--bad);font-size:12px}
 .filters{margin-top:8px}.filters summary{cursor:pointer;color:var(--acc);font-weight:600}.filters .bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.filters input,.filters select{width:100%;min-width:0;padding:8px;border:1px solid #8886;border-radius:8px;background:var(--card);color:var(--ink);font:inherit}.filters label{font-size:12px;color:var(--mute)}.unknown{background:#777}.count{margin-top:8px;color:var(--mute);font-size:13px}
 </style></head><body>
-<header><h1>Mon Radar V8.2</h1><a href="preferences.html" style="color:var(--acc)">Connexion / paramètres</a>
+<header><h1>Mon Radar V8.4</h1><a href="preferences.html" style="color:var(--acc)">Connexion / paramètres</a>
 <div id="offline" class="sub" hidden>Hors connexion — dernières annonces enregistrées</div><div class="sub" id="personalStatus">Connexion nécessaire.</div>
 <div class="bar"><button data-f="all" class="on">Tout</button><button data-f="Voiture">Voitures</button>
 <button data-f="Moto">Motos</button><button data-f="new">Nouvelles (0)</button><button data-f="fav">&#9733; Favoris</button>
@@ -46,8 +46,12 @@ main{padding:12px;display:grid;gap:12px;max-width:900px;margin:auto}
 <script>
 const ADS=[];let f="all",s="deal";
 const L=document.getElementById("list");
-let FAV=new Set(),favKey=null;
-function saveFav(){try{if(favKey)localStorage.setItem(favKey,JSON.stringify([...FAV]))}catch(e){}}
+let FAV=new Set(),favKey=null, records=new Map(), cloud=null, uid=null, busy=false;
+const states={saved:'À suivre',contact:'À contacter',contacted:'Contacté',visit:'À visiter',negotiation:'Négociation',bought:'Acheté'};
+async function toggleFav(id){if(!cloud||busy)return;busy=true;try{if(FAV.has(id)){await cloud('DELETE','?ad_id=eq.'+encodeURIComponent(id));records.delete(id);FAV.delete(id)}else{const ad=ADS.find(a=>a.id===id);const row={user_id:uid,ad_id:id,ad,history:[{price:ad.price,at:new Date().toISOString()}]};await cloud('POST','',row);records.set(id,row);FAV.add(id)}saveFav();draw()}catch(e){alert('Favori non enregistré : '+e.message)}finally{busy=false}}
+async function editFav(id){if(!cloud||busy)return;const row=records.get(id);if(!row)return;const note=prompt('Note personnelle',row.note||'');if(note===null)return;const status=prompt('Statut : '+Object.entries(states).map(([k,v])=>k+' = '+v).join(' / '),row.status||'saved');if(status===null)return;if(!Object.hasOwn(states,status)){alert('Statut inconnu');return}busy=true;try{await cloud('PATCH','?ad_id=eq.'+encodeURIComponent(id),{note,status});Object.assign(row,{note,status});draw()}catch(e){alert(e.message)}finally{busy=false}}
+
+function saveFav(){try{if(favKey&&localStorage.getItem(favKey+"-cloud-migrated"))localStorage.setItem(favKey,JSON.stringify([...FAV]))}catch(e){}}
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{})}
 const el=id=>document.getElementById(id);
 function connection(){el("offline").hidden=navigator.onLine;}
@@ -58,7 +62,7 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const safeUrl=v=>{try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?esc(u.href):""}catch(e){return ""}};
 [...new Set(ADS.map(x=>x.source).filter(Boolean))].sort().forEach(v=>el("source").add(new Option(v,v)));
 function flagMatch(x){const v=el("flag").value, flags=x.flags||[];return !v||(v==="special"?flags.some(z=>["pieces","lot"].includes(z.id)):v==="clean"?!flags.length:v==="warning"?!!flags.length:flags.some(z=>z.id===v));}
-function draw(){let a=ADS.filter(x=>(f=="all"||x.type==f||(f=="new"&&x.is_new)||(f=="fav"&&FAV.has(x.id)))
+function draw(){let a=(f==="fav"?[...records.values()].map(r=>ADS.find(a=>a.id===r.ad_id)||r.ad):ADS).filter(x=>(f=="all"||x.type==f||(f=="new"&&x.is_new)||(f=="fav"&&FAV.has(x.id)))
 &&norm(x.title).includes(norm(el("q").value.trim()))
 &&(!el("source").value||x.source===el("source").value)
 &&(!el("budget").value||x.price<=Number(el("budget").value))
@@ -72,8 +76,8 @@ a.sort(k[s]);L.innerHTML=a.map(x=>`<a class="card" href="${safeUrl(x.url)}" targ
 <img loading="lazy" src="${safeUrl(x.image)}" alt=""><div class="in"><div class="t">${esc(x.title)}</div>
 <div class="p">${esc(x.price)} &euro; ${x.km==null?'<span class="score unknown">Non noté</span>':`<span class="deal">${esc(s==="deal"?x.deal_score:x.score)}/100</span>`}${x.is_new?' <span class="score new">nouveau</span>':''}</div>
 <div class="m">${x.km!=null?x.km.toLocaleString("fr-FR")+" km":"km ?"} &middot; ${esc(x.year||"?")} &middot; ${esc(x.type)}</div>
-<div class="m">${x.cost_per_1000km!=null?esc(x.cost_per_1000km)+" € / 1 000 km restants estimés":"Kilométrage non renseigné"}</div><div class="m">${esc(x.city)} &middot; ${esc(x.source)}</div>${(x.flags||[]).map(z=>`<div class="warn">${esc(z.label)}</div>`).join("")}${x.suspicious?'<div class="warn">Km tres bas : a verifier</div>':''}</div><button class="fav${FAV.has(x.id)?' on':''}" data-id="${esc(x.id)}" aria-label="Favori">${FAV.has(x.id)?'★':'☆'}</button></a>`).join("")||"<p>Aucune annonce.</p>";
-L.querySelectorAll(".fav").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const i=b.dataset.id;FAV.has(i)?FAV.delete(i):FAV.add(i);saveFav();draw()})}
+<div class="m">${x.cost_per_1000km!=null?esc(x.cost_per_1000km)+" € / 1 000 km restants estimés":"Kilométrage non renseigné"}</div><div class="m">${esc(x.city)} &middot; ${esc(x.source)}</div>${(x.flags||[]).map(z=>`<div class="warn">${esc(z.label)}</div>`).join("")}${f==='fav'?`<div class="m">${esc(states[records.get(x.id)?.status||'saved'])} · ${esc(records.get(x.id)?.note||'')}</div><div class="m">${ADS.some(a=>a.id===x.id)?'Présente dans la collecte':'Absente de la collecte (disponibilité inconnue)'}</div><div class="m">Prix observés : ${esc((records.get(x.id)?.history||[]).map(h=>h.price+' €').join(' → '))}</div><button class="editfav" data-id="${esc(x.id)}">Modifier le suivi</button>`:''}${x.suspicious?'<div class="warn">Km tres bas : a verifier</div>':''}</div><button class="fav${FAV.has(x.id)?' on':''}" data-id="${esc(x.id)}" aria-label="Favori">${FAV.has(x.id)?'★':'☆'}</button></a>`).join("")||"<p>Aucune annonce.</p>";
+L.querySelectorAll(".fav").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const i=b.dataset.id;toggleFav(i)});L.querySelectorAll(".editfav").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();editFav(b.dataset.id)})}
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{f=b.dataset.f;document.querySelectorAll("[data-f]").forEach(c=>c.classList.toggle("on",c==b));draw()});
 fields.forEach(id=>el(id).addEventListener("input",draw));el("reset").onclick=()=>{fields.forEach(id=>el(id).value="");draw()};
 document.getElementById("s").onchange=e=>{s=e.target.value;draw()};draw();
@@ -94,7 +98,10 @@ async function loadPersonal(){
  status.textContent='Mis à jour : '+new Date(r.updated_at).toLocaleString('fr-FR')+' — '+r.notes;
  el('source').replaceChildren(new Option('Toutes les sources',''));[...new Set(ADS.map(x=>x.source))].sort().forEach(v=>el('source').add(new Option(v,v)));
  document.querySelector('[data-f="new"]').textContent='Nouvelles ('+ADS.filter(a=>a.is_new).length+')';
- FAV=new Set(JSON.parse(localStorage.getItem('fav-personal-'+p.user_id)||'[]'));favKey='fav-personal-'+p.user_id;draw();
+ uid=p.user_id;favKey='fav-personal-'+uid;
+ cloud=async(method,suffix='',body)=>{const res=await fetch(base+'/rest/v1/radar_favorites'+suffix,{method,headers:{...h,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});if(!res.ok)throw Error('Supabase '+res.status);const t=await res.text();return t?JSON.parse(t):null};
+ const rows=await cloud('GET');records=new Map(rows.map(r=>[r.ad_id,r]));FAV=new Set(records.keys());
+ const migrationKey=favKey+'-cloud-migrated';if(!localStorage.getItem(migrationKey)){const old=JSON.parse(localStorage.getItem(favKey)||'[]');let missing=0;for(const id of old){if(FAV.has(id))continue;const ad=ADS.find(a=>a.id===id);if(!ad){missing++;continue}const row={user_id:uid,ad_id:id,ad,history:[{price:ad.price,at:new Date().toISOString()}]};await cloud('POST','',row);records.set(id,row);FAV.add(id)}if(!missing)localStorage.setItem(migrationKey,'1');else status.textContent+=' — '+missing+' anciens favoris introuvables, conservés localement.';}if(localStorage.getItem(migrationKey))saveFav();draw();
  }catch(e){status.textContent='Impossible de charger les résultats. Reconnecte-toi dans les paramètres.';}
 }
 loadPersonal();

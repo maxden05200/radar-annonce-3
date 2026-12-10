@@ -57,6 +57,15 @@ def main():
             payload=dict(user_id=p['user_id'],ads=ads,seen=seen,criteria=criteria(p),notes=notes,updated_at=datetime.now(timezone.utc).isoformat())
             r=requests.post(base+'radar_results',headers={**h,'Prefer':'resolution=merge-duplicates'},params={'on_conflict':'user_id'},json=payload,timeout=40)
             if not r.ok: raise RuntimeError(f'Ecriture HTTP {r.status_code}')
+            favorites=call('GET','radar_favorites',params={'user_id':'eq.'+p['user_id'],'select':'ad_id,ad,history'})
+            current={a['id']:a for a in ads}
+            for fav in favorites:
+                ad=current.get(fav['ad_id'])
+                if not ad: continue
+                history=fav['history'] or []
+                if not history or history[-1]['price']!=ad['price']:
+                    history.append({'price':ad['price'],'at':datetime.now(timezone.utc).isoformat()})
+                call('PATCH','radar_favorites',params={'user_id':'eq.'+p['user_id'],'ad_id':'eq.'+fav['ad_id']},json={'ad':ad,'history':history})
             print(f'Compte {i}: {len(ads)} annonces')
         except Exception as e:
             errors+=1;print(f'Compte {i}: échec ({type(e).__name__})')
